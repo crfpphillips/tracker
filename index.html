@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Injection Tracker</title>
+  <style>
+    :root{
+      --bg:#0b1020;--card:#151c34;--card2:#1b2545;--text:#f3f6ff;--muted:#b8c2e0;
+      --accent:#7c3aed;--ok:#22c55e;--warn:#f59e0b;--line:rgba(255,255,255,.12);
+      --danger:#ef4444;--radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:linear-gradient(180deg,#0a0f1c,#111935);color:var(--text)}
+    .app{max-width:720px;margin:0 auto;padding:16px 14px 90px}
+    .hero,.card,.task,.site{background:rgba(21,28,52,.95);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .hero{padding:18px;background:linear-gradient(135deg,rgba(124,58,237,.33),rgba(34,197,94,.14))}
+    h1,h2,h3,p{margin:0}
+    .sub{color:var(--muted);margin-top:6px;line-height:1.45}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .between{justify-content:space-between}
+    .card{padding:14px;margin-top:14px}
+    .task,.site{padding:14px;margin-top:10px}
+    .task.done{outline:2px solid rgba(34,197,94,.45);background:rgba(34,197,94,.08)}
+    .title{font-weight:800}
+    .small{font-size:.92rem;color:var(--muted)}
+    .pill{display:inline-block;background:rgba(124,58,237,.18);color:#ddd6fe;border-radius:999px;padding:5px 10px;font-size:.82rem;margin:8px 6px 0 0}
+    button,input,select,textarea{
+      width:100%;font:inherit;color:var(--text);background:var(--card2);
+      border:1px solid var(--line);border-radius:14px;padding:12px
+    }
+    button{cursor:pointer}
+    .btn{width:auto}
+    .primary{background:linear-gradient(135deg,var(--accent),#5b21b6)}
+    .success{background:linear-gradient(135deg,var(--ok),#15803d)}
+    .warn{background:linear-gradient(135deg,var(--warn),#b45309)}
+    .danger{background:linear-gradient(135deg,var(--danger),#b91c1c)}
+    .ghost{background:rgba(255,255,255,.04)}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .tabs{
+      position:fixed;left:0;right:0;bottom:0;padding:10px;background:rgba(10,15,28,.94);
+      backdrop-filter:blur(10px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:8px
+    }
+    .tab{background:rgba(255,255,255,.04);color:var(--muted)}
+    .tab.active{background:rgba(124,58,237,.2);color:#fff}
+    .view{display:none}
+    .view.active{display:block}
+    .checkbox{width:24px;height:24px;accent-color:#22c55e;flex:0 0 auto}
+    .taskhead{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}
+    .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+    .day{padding:10px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line);text-align:center}
+    .site.active{outline:2px solid rgba(245,158,11,.5)}
+    textarea{min-height:100px}
+    .note{margin-top:10px}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="row between">
+      <div>
+        <h1>Daily Injection Tracker</h1>
+        <p class="sub">Simple, stable, phone-friendly. Check off doses, rotate sites, and keep daily notes.</p>
+      </div>
+      <div id="dateChip" class="pill"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="prevBtn">Prev</button>
+      <button class="btn ghost" id="todayBtn">Today</button>
+      <button class="btn ghost" id="nextBtn">Next</button>
+    </div>
+    <div class="note small" id="progressText"></div>
+  </div>
+
+  <section id="todayView" class="view active">
+    <div class="card">
+      <h2>Today</h2>
+      <div id="todayList"></div>
+    </div>
+    <div class="card">
+      <h2>Daily notes</h2>
+      <textarea id="dailyNotes" placeholder="Energy, appetite, sleep, training, side notes..."></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="saveNotesBtn">Save notes</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="weekView" class="view">
+    <div class="card">
+      <h2>Week snapshot</h2>
+      <div class="week" id="weekGrid" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="sitesView" class="view">
+    <div class="card">
+      <h2>Site rotation</h2>
+      <p class="sub">Tap a site after a shot. Suggested next site avoids repeating the last one.</p>
+      <div class="small" style="margin-top:10px">Suggested next: <strong id="suggestedSite">—</strong></div>
+      <div id="siteList" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Recent site history</h2>
+      <div id="siteHistory"></div>
+    </div>
+  </section>
+
+  <section id="settingsView" class="view">
+    <div class="card">
+      <h2>Edit schedule</h2>
+      <div class="grid2" style="margin-top:10px">
+        <input id="name" placeholder="Name">
+        <input id="dose" placeholder="Dose">
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <select id="time">
+          <option>AM</option>
+          <option>PM</option>
+          <option>Anytime</option>
+        </select>
+        <select id="days" multiple size="7">
+          <option value="0">Sunday</option>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+        </select>
+      </div>
+      <textarea id="itemNotes" placeholder="Notes" style="margin-top:10px"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn success" id="saveItemBtn">Save item</button>
+        <button class="btn ghost" id="newItemBtn">New blank</button>
+        <button class="btn danger" id="deleteItemBtn" style="display:none">Delete</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Reminders</h2>
+      <p class="sub">This app stores reminder times, but phone popup reminders are most reliable through your phone calendar. Use the files below.</p>
+      <div class="grid2" style="margin-top:10px">
+        <input id="amTime" type="time">
+        <input id="pmTime" type="time">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="saveTimesBtn">Save reminder times</button>
+      </div>
+      <div class="small" id="timesSaved" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost" id="exportBtn">Export backup</button>
+        <label class="btn ghost" style="display:inline-block">
+          Import backup
+          <input id="importFile" type="file" accept="application/json" style="display:none">
+        </label>
+      </div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-view="todayView">Today</button>
+  <button class="tab" data-view="weekView">Week</button>
+  <button class="tab" data-view="sitesView">Sites</button>
+  <button class="tab" data-view="settingsView">Settings</button>
+</nav>
+
+<script>
+const KEY = "daily-injection-tracker-v2";
+const defaults = {
+  items: [
+    {id:"retatrutide", name:"Retatrutide", dose:"2 mg", time:"AM", days:[0,3], notes:"Sunday and Wednesday"},
+    {id:"masteron", name:"Masteron", dose:"250 mg", time:"AM", days:[0,3], notes:"Sunday and Wednesday"},
+    {id:"klow", name:"Klow Stack", dose:"1 mg", time:"PM", days:[0,1,2,3,4,5,6], notes:"Daily"},
+    {id:"motsc", name:"MOTS-C", dose:"1 mg", time:"PM", days:[0,1,2,3,4,5,6], notes:"Daily"},
+    {id:"testosterone", name:"Testosterone", dose:"14 units", time:"PM", days:[0,1,2,3,4,5,6], notes:"Daily"}
+  ],
+  done: {},
+  notesByDate: {},
+  reminderTimes: {am:"08:00", pm:"20:00"},
+  sites: ["Left Abdomen","Right Abdomen","Left Thigh","Right Thigh","Left Glute","Right Glute","Left Delt","Right Delt"],
+  siteHistory: []
+};
+
+function load(){
+  try{
+    const loaded = JSON.parse(localStorage.getItem(KEY) || "{}");
+    return {
+      ...defaults,
+      ...loaded,
+      items: loaded.items || defaults.items,
+      done: loaded.done || {},
+      notesByDate: loaded.notesByDate || {},
+      reminderTimes: loaded.reminderTimes || defaults.reminderTimes,
+      sites: loaded.sites || defaults.sites,
+      siteHistory: loaded.siteHistory || []
+    };
+  }catch(e){ 
+    return JSON.parse(JSON.stringify(defaults)); 
+  }
+}
+let state = load();
+let selected = new Date();
+let editingId = null;
+const shortDays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+function ymd(d){ const dt = new Date(d); return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0"); }
+function pretty(d){ return d.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"}); }
+function shift(days){ const d = new Date(selected); d.setDate(d.getDate()+days); selected = d; render(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function tasksFor(date){ const day = date.getDay(); return state.items.filter(x => x.days.includes(day)); }
+function doneKey(date,id){ return ymd(date)+"::"+id; }
+function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+function renderHeader(){
+  document.getElementById("dateChip").textContent = pretty(selected);
+  const tasks = tasksFor(selected);
+  const done = tasks.filter(t => state.done[doneKey(selected,t.id)]).length;
+  document.getElementById("progressText").textContent = done + " / " + tasks.length + " complete";
+}
+
+function renderToday(){
+  const box = document.getElementById("todayList");
+  const items = tasksFor(selected);
+  box.innerHTML = items.map(item => {
+    const checked = !!state.done[doneKey(selected,item.id)];
+    return `
+      <div class="task ${checked ? 'done' : ''}">
+        <div class="taskhead">
+          <input class="checkbox" type="checkbox" ${checked ? "checked":""} onchange="toggleItem('${item.id}', this.checked)">
+          <div>
+            <div class="title">${escapeHtml(item.name)}</div>
+            <div class="small">${escapeHtml(item.notes || "")}</div>
+            <span class="pill">${escapeHtml(item.dose)}</span>
+            <span class="pill">${escapeHtml(item.time)}</span>
+          </div>
+          <button class="btn ghost" onclick="editItem('${item.id}')">Edit</button>
+        </div>
+      </div>
+    `;
+  }).join("") || `<div class="small" style="margin-top:10px">No scheduled items for this day.</div>`;
+  document.getElementById("dailyNotes").value = state.notesByDate[ymd(selected)] || "";
+}
+
+function renderWeek(){
+  const start = new Date(selected);
+  start.setDate(start.getDate() - start.getDay());
+  const grid = document.getElementById("weekGrid");
+  grid.innerHTML = Array.from({length:7}, (_,i) => {
+    const d = new Date(start); d.setDate(start.getDate()+i);
+    const tasks = tasksFor(d);
+    const done = tasks.filter(t => state.done[doneKey(d,t.id)]).length;
+    return `<div class="day"><div class="small">${shortDays[d.getDay()]}</div><div class="title" style="margin-top:4px">${d.getDate()}</div><div class="small" style="margin-top:4px">${done}/${tasks.length}</div></div>`;
+  }).join("");
+}
+
+function nextSuggestedSite(){
+  const last = state.siteHistory[0]?.site;
+  if(!last) return state.sites[0];
+  const idx = state.sites.indexOf(last);
+  return state.sites[(idx+1) % state.sites.length];
+}
+
+function renderSites(){
+  document.getElementById("suggestedSite").textContent = nextSuggestedSite();
+  document.getElementById("siteList").innerHTML = state.sites.map(site => {
+    const active = state.siteHistory[0]?.site === site;
+    const latest = state.siteHistory.find(x => x.site === site);
+    return `<div class="site ${active ? 'active' : ''}">
+      <div class="title">${escapeHtml(site)}</div>
+      <div class="small">${latest ? "Last used: " + escapeHtml(latest.when) : "Not logged yet"}</div>
+      <div class="row" style="margin-top:10px"><button class="btn success" onclick="useSite('${site.replace(/'/g,"\\'")}')">Use this site</button></div>
+    </div>`;
+  }).join("");
+  document.getElementById("siteHistory").innerHTML = state.siteHistory.map(entry => `
+    <div class="task">
+      <div class="title">${escapeHtml(entry.site)}</div>
+      <div class="small">${escapeHtml(entry.when)}</div>
+    </div>
+  `).join("") || `<div class="small" style="margin-top:10px">No history yet.</div>`;
+}
+
+function renderSettings(){
+  document.getElementById("amTime").value = state.reminderTimes.am;
+  document.getElementById("pmTime").value = state.reminderTimes.pm;
+  document.getElementById("timesSaved").textContent = "AM " + state.reminderTimes.am + " • PM " + state.reminderTimes.pm;
+}
+
+function render(){ renderHeader(); renderToday(); renderWeek(); renderSites(); renderSettings(); }
+
+window.toggleItem = function(id, checked){
+  if(checked) state.done[doneKey(selected,id)] = true;
+  else delete state.done[doneKey(selected,id)];
+  save(); render();
+};
+
+window.useSite = function(site){
+  state.siteHistory.unshift({site, when:new Date().toLocaleString()});
+  state.siteHistory = state.siteHistory.slice(0,24);
+  save(); render();
+};
+
+window.editItem = function(id){
+  const item = state.items.find(x => x.id === id); if(!item) return;
+  editingId = id;
+  document.getElementById("name").value = item.name;
+  document.getElementById("dose").value = item.dose;
+  document.getElementById("time").value = item.time;
+  document.getElementById("itemNotes").value = item.notes || "";
+  Array.from(document.getElementById("days").options).forEach(opt => opt.selected = item.days.includes(Number(opt.value)));
+  document.getElementById("deleteItemBtn").style.display = "inline-block";
+  switchView("settingsView");
+};
+
+function switchView(id){
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === id));
+}
+
+document.querySelectorAll(".tab").forEach(tab => tab.onclick = () => switchView(tab.dataset.view));
+document.getElementById("prevBtn").onclick = () => shift(-1);
+document.getElementById("nextBtn").onclick = () => shift(1);
+document.getElementById("todayBtn").onclick = () => { selected = new Date(); render(); };
+document.getElementById("saveNotesBtn").onclick = () => { state.notesByDate[ymd(selected)] = document.getElementById("dailyNotes").value; save(); alert("Notes saved."); };
+document.getElementById("saveItemBtn").onclick = () => {
+  const name = document.getElementById("name").value.trim();
+  const dose = document.getElementById("dose").value.trim();
+  const time = document.getElementById("time").value;
+  const notes = document.getElementById("itemNotes").value.trim();
+  const days = Array.from(document.getElementById("days").selectedOptions).map(o => Number(o.value));
+  if(!name || !dose || !days.length){ alert("Add a name, dose, and at least one day."); return; }
+  const item = { id: editingId || ("id_" + Date.now()), name, dose, time, notes, days };
+  const i = state.items.findIndex(x => x.id === item.id);
+  if(i >= 0) state.items[i] = item; else state.items.push(item);
+  editingId = item.id;
+  document.getElementById("deleteItemBtn").style.display = "inline-block";
+  save(); render(); alert("Item saved.");
+};
+document.getElementById("newItemBtn").onclick = () => {
+  editingId = null;
+  document.getElementById("name").value = "";
+  document.getElementById("dose").value = "";
+  document.getElementById("time").value = "AM";
+  document.getElementById("itemNotes").value = "";
+  Array.from(document.getElementById("days").options).forEach(o => o.selected = false);
+  document.getElementById("deleteItemBtn").style.display = "none";
+};
+document.getElementById("deleteItemBtn").onclick = () => {
+  if(!editingId) return;
+  state.items = state.items.filter(x => x.id !== editingId);
+  Object.keys(state.done).forEach(k => { if(k.endsWith("::"+editingId)) delete state.done[k]; });
+  editingId = null;
+  document.getElementById("newItemBtn").click();
+  save(); render(); alert("Item deleted.");
+};
+document.getElementById("saveTimesBtn").onclick = () => {
+  state.reminderTimes.am = document.getElementById("amTime").value || "08:00";
+  state.reminderTimes.pm = document.getElementById("pmTime").value || "20:00";
+  save(); render(); alert("Reminder times saved.");
+};
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "injection-tracker-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+document.getElementById("importFile").onchange = (e) => {
+  const file = e.target.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = () => { 
+    try { 
+      state = JSON.parse(r.result); 
+      save(); render(); 
+      alert("Backup imported."); 
+    } catch { 
+      alert("Import failed."); 
+    } 
+  };
+  r.readAsText(file);
+};
+render();
+</script>
+</body>
+</html>
